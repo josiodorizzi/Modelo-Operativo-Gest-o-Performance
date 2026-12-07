@@ -332,6 +332,7 @@ th{background:#F2B705!important;color:#263238!important}
 <div id="poles" class="view hidden">
 <div class="section-title"><div><h2>Gestão individual dos polos</h2><div class="mini">Selecione um polo para consultar estrutura, registrar avaliação e acompanhar ações.</div></div></div>
 <div class="panel"><div class="field"><label>Selecionar polo</label><select id="detailPole"></select></div><div id="poleDetail" style="margin-top:16px"></div></div>
+<div class="panel"><div class="section-title"><div><h2>Ranking geral dos polos | pior para melhor</h2><p class="sub">Soma das médias das cinco dimensões (máximo de 25 pontos), ordenada da menor para a maior pontuação. Polos com avaliação incompleta aparecem ao final.</p></div></div><div class="tablewrap"><table><thead><tr><th>Posição</th><th>Operação</th><th>Polo</th><th>Dimensões avaliadas</th><th>Total (0–25)</th><th>Média final (0–5)</th><th>Classificação</th></tr></thead><tbody id="evaluationRankBody"></tbody></table></div><p class="mini">Cada dimensão tem peso de 20%. O total é a soma das cinco médias dimensionais; a média final é esse total dividido por cinco.</p></div>
 </div>
 <div id="leaders" class="view hidden">
 <div class="section-title"><div><h2>NOVO MDO | SIMULAÇÃO DE DIMENSIONAMENTO E FOLHA</h2><div class="mini">Painel espelhado na Visão Executiva, com indicadores, cards salariais e detalhamento separado por operação.</div></div></div>
@@ -562,7 +563,7 @@ function score(p){
  if(a.some(x=>x===null))return null;
  return a.reduce((sum,x)=>sum+x,0)/5;
 }
-function band(n){if(n===null)return ["Pendente",""];if(n>=90)return ["Alta performance","green"];if(n>=75)return ["Boa performance","green"];if(n>=60)return ["Atenção","yellow"];return ["Baixa performance","red"]}
+function band(n){if(n===null)return ["Pendente",""];if(n>=4.5)return ["Alta performance","green"];if(n>=3.75)return ["Boa performance","green"];if(n>=3)return ["Atenção","yellow"];return ["Baixa performance","red"]}
 function filteredBy(op,co,po,q){
  return DATA.polos.filter(p=>
   (op==="Todas"||p.operacao===op) &&
@@ -666,7 +667,7 @@ function renderPole(){
 let p=DATA.polos.find(x=>key(x)===$("detailPole").value)||selected()[0]||DATA.polos[0];if(!p){$("poleDetail").innerHTML="Nenhum polo encontrado.";return}
 let n=score(p),bd=band(n),notes=state.notes[key(p)]||{};
 let record=state.scores[key(p)]||{details:dims.map(()=>[])};
-$("poleDetail").innerHTML=`<div class="detail-head"><div><div class="detail-title">${esc(p.polo)}</div><div class="mini">${esc(p.operacao)} · Código ${esc(p.codigo)} · Safra ${esc(p.safra||"—")}</div><p><span class="pill ${bd[1]}">${bd[0]}</span></p></div><div class="scorebox"><strong id="overallScore">${n===null?"—":n.toFixed(1).replace(".",",")}</strong><div class="mini">Nota / 100</div></div></div>
+$("poleDetail").innerHTML=`<div class="detail-head"><div><div class="detail-title">${esc(p.polo)}</div><div class="mini">${esc(p.operacao)} · Código ${esc(p.codigo)} · Safra ${esc(p.safra||"—")}</div><p><span class="pill ${bd[1]}">${bd[0]}</span></p></div><div class="scorebox"><strong id="overallScore">${n===null?"—":n.toFixed(1).replace(".",",")}</strong><div class="mini">Nota / 5</div></div></div>
 <div class="grid kpis" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-top:12px"><div class="kpi"><div class="label">Base de alunos</div><div class="value">${(p.base_alunos_arquivo_base??p.base).toLocaleString("pt-BR")}</div></div><div class="kpi"><div class="label">Tamanho</div><div class="value">${esc(p.tamanho)}</div></div><div class="kpi"><div class="label">Modelo vigente</div><div class="value">${p.modelo_vigente}</div></div><div class="kpi"><div class="label">Modelo otimizado</div><div class="value">${p.modelo_otimizado}</div></div><div class="kpi"><div class="label">Folha salarial da equipe</div><div class="value">${p.folha_total_dinamica==null?"Não informado":moneyBR(p.folha_total_dinamica)}</div></div></div>
 <div class="panel" style="box-shadow:none;margin-top:14px"><h2>Responsabilidade</h2><p>${p.coordenadores.map(esc).join(", ")||"Coordenador não identificado na base enviada."}</p></div>
 <div class="panel" style="box-shadow:none;margin-top:14px">
@@ -695,21 +696,28 @@ $("poleDetail").innerHTML=`<div class="detail-head"><div><div class="detail-titl
  </div>`;
 }).join("")}</div></div>
 <div class="panel" style="box-shadow:none"><h2>Registros de gestão</h2><div class="formgrid"><div class="field"><label>Principais evidências / entregas</label><textarea id="evidence" placeholder="Registre resultados, rotinas e evidências...">${esc(notes.evidence||"")}</textarea></div><div class="field"><label>Desvios e oportunidades</label><textarea id="deviations" placeholder="Quais pontos precisam de atenção?">${esc(notes.deviations||"")}</textarea></div><div class="field"><label>Comentários do acompanhamento</label><textarea id="comments" placeholder="Histórico de reuniões, feedbacks e tratativas...">${esc(notes.comments||"")}</textarea></div><div class="field"><label>Próxima revisão</label><input id="review" type="date" value="${esc(notes.review||"")}"></div></div><div style="margin-top:12px"><button class="btn" id="savePole">Salvar avaliação e registros</button></div></div>`;
+function renderEvaluationRanking(){
+ let rows=DATA.polos.map(p=>{let ds=dimensionScores(p),done=ds.filter(x=>x!==null).length,total=done===5?ds.reduce((a,b)=>a+b,0):null,avg=total===null?null:total/5;return {p,done,total,avg};});
+ rows.sort((a,b)=>{if(a.avg===null&&b.avg!==null)return 1;if(a.avg!==null&&b.avg===null)return -1;if(a.avg===null&&b.avg===null)return a.p.polo.localeCompare(b.p.polo);return a.avg-b.avg||a.p.polo.localeCompare(b.p.polo);});
+ const body=$("evaluationRankBody");if(!body)return;
+ body.innerHTML=rows.map((r,i)=>{let bd=band(r.avg);return `<tr><td class="rank">${i+1}</td><td>${esc(r.p.operacao)}</td><td><b>${esc(r.p.polo)}</b></td><td>${r.done}/5</td><td>${r.total===null?"Pendente":r.total.toFixed(2).replace(".",",")}</td><td>${r.avg===null?"Pendente":r.avg.toFixed(2).replace(".",",")}</td><td><span class="pill ${bd[1]}">${bd[0]}</span></td></tr>`}).join("");
+}
 $("poleDetail").querySelectorAll("[data-dim][data-item]").forEach(inp=>inp.addEventListener("change",()=>{
  let rec=state.scores[key(p)]||{details:dims.map(()=>[])};
  let di=Number(inp.dataset.dim),ii=Number(inp.dataset.item);
  if(!rec.details)rec.details=dims.map(()=>[]);
- rec.details[di][ii]=inp.value===""?null:Math.max(0,Math.min(100,Number(inp.value)));
+ rec.details[di][ii]=inp.value===""?null:Math.max(0,Math.min(5,Number(inp.value)));
  state.scores[key(p)]=rec;
  localStorage.setItem("uniasselvi_modelo_operativo_v1",JSON.stringify(state));
  renderPole();
 }));
 $("savePole").onclick=()=>{state.notes[key(p)]={evidence:$("evidence").value,deviations:$("deviations").value,comments:$("comments").value,review:$("review").value};save();alert("Avaliação e registros salvos neste navegador.")};
+ renderEvaluationRanking();
 }
 function renderLeaders(){
 let rows=selected().filter(p=>p.coordenadores.length);let seen=new Set(),list=[];
 rows.forEach(p=>p.coordenadores.forEach(c=>{if(!seen.has(c)){seen.add(c);list.push({c,p})}}));
-$("leaderList").innerHTML=list.map(({c,p})=>{let n=score(p),bd=band(n);return `<div class="action-card"><div class="action-top"><div><b>${esc(p.polo)}</b><div class="mini">${esc(c)} · ${esc(p.operacao)}</div></div><span class="pill ${bd[1]}">${n===null?"Pendente":n.toFixed(1).replace(".",",")+" / 100"} · ${bd[0]}</span></div><div class="mini" style="margin-top:9px">A avaliação detalhada é registrada na ficha do polo. Clique em “Abrir ficha” para preencher as cinco dimensões e evidências.</div><button class="btn secondary" style="margin-top:10px" data-open="${esc(key(p))}">Abrir ficha do polo</button></div>`}).join("")||'<div class="empty">Nenhum coordenador identificado para os filtros selecionados.</div>';
+$("leaderList").innerHTML=list.map(({c,p})=>{let n=score(p),bd=band(n);return `<div class="action-card"><div class="action-top"><div><b>${esc(p.polo)}</b><div class="mini">${esc(c)} · ${esc(p.operacao)}</div></div><span class="pill ${bd[1]}">${n===null?"Pendente":n.toFixed(1).replace(".",",")+" / 5"} · ${bd[0]}</span></div><div class="mini" style="margin-top:9px">A avaliação detalhada é registrada na ficha do polo. Clique em “Abrir ficha” para preencher as cinco dimensões e evidências.</div><button class="btn secondary" style="margin-top:10px" data-open="${esc(key(p))}">Abrir ficha do polo</button></div>`}).join("")||'<div class="empty">Nenhum coordenador identificado para os filtros selecionados.</div>';
 $("leaderList").querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{showView("poles");$("detailPole").value=b.dataset.open;renderPole()});
 }
 function renderActions(){
