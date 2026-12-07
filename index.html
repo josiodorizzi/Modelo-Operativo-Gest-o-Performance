@@ -696,6 +696,13 @@ $("poleDetail").innerHTML=`<div class="detail-head"><div><div class="detail-titl
  </div>`;
 }).join("")}</div></div>
 <div class="panel" style="box-shadow:none"><h2>Registros de gestão</h2><div class="formgrid"><div class="field"><label>Principais evidências / entregas</label><textarea id="evidence" placeholder="Registre resultados, rotinas e evidências...">${esc(notes.evidence||"")}</textarea></div><div class="field"><label>Desvios e oportunidades</label><textarea id="deviations" placeholder="Quais pontos precisam de atenção?">${esc(notes.deviations||"")}</textarea></div><div class="field"><label>Comentários do acompanhamento</label><textarea id="comments" placeholder="Histórico de reuniões, feedbacks e tratativas...">${esc(notes.comments||"")}</textarea></div><div class="field"><label>Próxima revisão</label><input id="review" type="date" value="${esc(notes.review||"")}"></div></div><div style="margin-top:12px"><button class="btn" id="savePole">Salvar avaliação e registros</button></div></div>`;
+function evaluationClassification(avg){
+ if(avg===null)return ["Pendente",""];
+ const note=Math.max(0,Math.min(5,Math.round(avg)));
+ const labels=["Não realizado","Crítico","Insuficiente","Adequado","Muito bom","Excelência"];
+ const colors=["red","red","red","yellow","green","green"];
+ return [labels[note],colors[note]];
+}
 function renderEvaluationRanking(){
  let rows=DATA.polos.map(p=>{
   let ds=dimensionScores(p),done=ds.filter(x=>x!==null).length;
@@ -712,8 +719,9 @@ function renderEvaluationRanking(){
  const body=$("evaluationRankBody");if(!body)return;
  const fmt=v=>v===null?"—":v.toFixed(2).replace(".",",");
  body.innerHTML=rows.map((r,i)=>{
-  let bd=r.done===5?band(r.avg):["Parcial","yellow"];
-  return `<tr><td class="rank">${i+1}</td><td>${esc(r.p.operacao)}</td><td><b>${esc(r.p.polo)}</b></td><td>${r.done}/5 ${r.done<5?'<span class="mini">(incompleta)</span>':''}</td>${r.ds.map(v=>`<td>${fmt(v)}</td>`).join("")}<td>${r.total===null?"—":fmt(r.total)}</td><td>${fmt(r.avg)}</td><td><span class="pill ${bd[1]}">${bd[0]}</span></td></tr>`;
+  const bd=evaluationClassification(r.avg);
+  const classification=r.done<5&&r.avg!==null?bd[0]+" (parcial)":bd[0];
+  return `<tr><td class="rank">${i+1}</td><td>${esc(r.p.operacao)}</td><td><b>${esc(r.p.polo)}</b></td><td>${r.done}/5 ${r.done<5?'<span class="mini">(incompleta)</span>':''}</td>${r.ds.map(v=>`<td>${fmt(v)}</td>`).join("")}<td>${r.total===null?"—":fmt(r.total)}</td><td>${fmt(r.avg)}</td><td><span class="pill ${bd[1]}">${classification}</span></td></tr>`;
  }).join("");
 }
 $("poleDetail").querySelectorAll("[data-dim][data-item]").forEach(inp=>inp.addEventListener("change",()=>{
